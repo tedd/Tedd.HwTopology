@@ -51,6 +51,7 @@ it is the kernel CPU id. `CpuSet` is an immutable set of global indices with no 
 means "no explicit affinity".
 
 L3 domains are sorted by lowest processor index. `LastL3Domain` is the most distant from logical processor 0.
+It can have no L3 cache (`IsSynthetic`): use `PlanWorkers` to select processors for threads.
 
 ## 3. Rules
 
@@ -136,7 +137,7 @@ WorkerPlacement plan = hw.PlanWorkers(24, options);
 ### Pin temporarily and put the affinity back
 
 ```csharp
-using (ThreadAffinity.Pin(hw.LastL3Domain.PrimaryThreads))
+using (ThreadAffinity.Pin(hw.PlanWorkers(1).Processors))
 {
     RunMeasurement();
 }   // previous affinity is back

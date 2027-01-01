@@ -411,6 +411,7 @@ public sealed class HardwareTopology
     public L3Domain FirstL3Domain => _l3Domains[0];
 
     /// <summary>The L3 domain with the highest processor indices. It is the most distant from logical processor 0.</summary>
+    /// <remarks>The domain can have no L3 cache (<see cref="L3Domain.IsSynthetic"/>). To select processors for threads, use <see cref="PlanWorkers"/>.</remarks>
     public L3Domain LastL3Domain => _l3Domains[^1];
 
     /// <summary>The L3 domain with the largest cache. On a tie, the highest-indexed domain.</summary>

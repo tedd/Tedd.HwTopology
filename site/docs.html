@@ -111,7 +111,7 @@ dotnet run --project Tedd.HwTopology/samples/HwInfo -c Release</code></pre>
           </div>
           <h3>Processor identity</h3>
           <p>Each logical processor has one <strong>global index</strong>. On Windows it is <code>group * 64 + number</code>. On Linux it is the kernel CPU id. <code>CpuSet</code> is an immutable set of global indices with no 64-processor limit. Its text format is the Linux cpulist format, for example <code>0-7,16-23</code>. An empty <code>CpuSet</code> means "no explicit affinity".</p>
-          <p>L3 domains are sorted by lowest processor index. <code>LastL3Domain</code> is the most distant from logical processor 0.</p>
+          <p>L3 domains are sorted by lowest processor index. <code>LastL3Domain</code> is the most distant from logical processor 0. It can have no L3 cache (<code>IsSynthetic</code>): use <code>PlanWorkers</code> to select processors for threads.</p>
         </section>
 
         <section class="docs-section" id="facts">
@@ -212,8 +212,8 @@ dotnet run --project Tedd.HwTopology/samples/HwInfo -c Release</code></pre>
           <p class="eyebrow">Actions</p>
           <h2>Thread affinity</h2>
           <div class="docs-code">
-            <div class="window-bar"><span></span><span></span><span></span><b>Pin.cs</b><button type="button" data-copy="using (ThreadAffinity.Pin(hw.LastL3Domain.PrimaryThreads))&#10;{&#10;    RunMeasurement();&#10;}   // previous affinity is back&#10;&#10;// The L3 domain of the processor that runs this thread (array read, -1 = unknown):&#10;int domain = hw.GetL3DomainIndex(ThreadAffinity.GetCurrentProcessorIndex());">Copy</button></div>
-            <pre><code><span class="code-keyword">using</span> (<span class="code-type">ThreadAffinity</span>.<span class="code-type">Pin</span>(hw.<span class="code-type">LastL3Domain</span>.<span class="code-type">PrimaryThreads</span>))
+            <div class="window-bar"><span></span><span></span><span></span><b>Pin.cs</b><button type="button" data-copy="using (ThreadAffinity.Pin(hw.PlanWorkers(1).Processors))&#10;{&#10;    RunMeasurement();&#10;}   // previous affinity is back&#10;&#10;// The L3 domain of the processor that runs this thread (array read, -1 = unknown):&#10;int domain = hw.GetL3DomainIndex(ThreadAffinity.GetCurrentProcessorIndex());">Copy</button></div>
+            <pre><code><span class="code-keyword">using</span> (<span class="code-type">ThreadAffinity</span>.<span class="code-type">Pin</span>(hw.<span class="code-type">PlanWorkers</span>(1).<span class="code-type">Processors</span>))
 {
     <span class="code-type">RunMeasurement</span>();
 }   <span class="code-comment">// previous affinity is back</span>
@@ -290,6 +290,7 @@ d.<span class="code-type">AddCache</span>(3, <span class="code-type">CacheType</
               <thead><tr><th>Situation</th><th>Result</th></tr></thead>
               <tbody>
                 <tr><td>OS source not available (sandbox, macOS, unknown OS)</td><td><code>IsFallback = true</code>, one core for each processor, one synthetic L3 domain, plans are not pinned</td></tr>
+                <tr><td>Some cores have no L3 cache (low-power E-cores of Intel Core Ultra)</td><td>These cores get a synthetic domain. It is not the preferred domain while a domain with an L3 cache is available (exception: <code>L3Preference.First</code>)</td></tr>
                 <tr><td>VM reports no L3 cache</td><td>One synthetic L3 domain for each package (<code>L3Domain.IsSynthetic</code>), cache size 0</td></tr>
                 <tr><td>Windows with more than 64 logical processors</td><td>Global indices above 63. A set in one group uses <code>SetThreadGroupAffinity</code>. A set in more than one group uses CPU-set masks (Windows 11 / Server 2022 and later), or gives <code>false</code></td></tr>
                 <tr><td>Container cpuset, <code>taskset</code>, Windows process affinity</td><td><code>ProcessAffinity.Allowed</code> is smaller than the machine. Plans use only allowed processors</td></tr>

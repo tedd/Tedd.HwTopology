@@ -94,7 +94,7 @@ public static unsafe class ThreadAffinity
     /// when it is disposed. When the set is empty or the OS refuses the operation, the scope does nothing.
     /// </summary>
     /// <example><code>
-    /// using (ThreadAffinity.Pin(HardwareTopology.Current.LastL3Domain.Processors))
+    /// using (ThreadAffinity.Pin(HardwareTopology.Current.PlanWorkers(1).Processors))
     /// {
     ///     RunWorkerLoop();
     /// }
