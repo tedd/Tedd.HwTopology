@@ -219,6 +219,7 @@ supply a description.
 | Situation | Result |
 | --- | --- |
 | OS source not available (sandbox, macOS, unknown OS) | `IsFallback = true`, one core for each processor, one synthetic L3 domain, plans are not pinned |
+| Some cores have no L3 cache (low-power E-cores of Intel Core Ultra) | These cores get a synthetic domain. It is not the preferred domain while a domain with an L3 cache is available (exception: `L3Preference.First`) |
 | VM reports no L3 cache | One synthetic L3 domain for each package (`L3Domain.IsSynthetic`), cache size 0 |
 | Windows with more than 64 logical processors | Global indices above 63; a set in one group uses `SetThreadGroupAffinity`; a set in more than one group uses CPU-set masks (Windows 11 / Server 2022 and later), or gives `false` |
 | Container with a cpuset, `taskset`, Windows process affinity | `ProcessAffinity.Allowed` is smaller than the machine; plans use only allowed processors |

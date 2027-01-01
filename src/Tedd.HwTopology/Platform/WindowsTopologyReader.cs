@@ -105,7 +105,7 @@ internal static unsafe class WindowsTopologyReader
         {
             int relationship = BinaryPrimitives.ReadInt32LittleEndian(buffer[offset..]);
             int size = BinaryPrimitives.ReadInt32LittleEndian(buffer[(offset + 4)..]);
-            if (size < 8 || offset + size > buffer.Length) break;
+            if (size < 8 || size > buffer.Length - offset) break;
             ReadOnlySpan<byte> record = buffer.Slice(offset, size);
             offset += size;
 

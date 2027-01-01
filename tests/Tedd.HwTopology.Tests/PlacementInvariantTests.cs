@@ -50,10 +50,12 @@ public class PlacementInvariantTests
         {
             Assert.True(options.Spillover == SpilloverMode.None, context);
             Assert.True(plan.Processors.IsEmpty, context);
+            Assert.Equal(-1, plan.PrimaryL3DomainIndex);
             Assert.False(plan.ConfinedToSingleL3Domain || plan.SpansMultipleL3Domains, context);
             return;
         }
 
+        Assert.Equal(plan.GetL3DomainIndex(0), plan.PrimaryL3DomainIndex);
         CpuSet union = CpuSet.Empty;
         var runs = new List<int>();
         var byWorkerSet = new Dictionary<CpuSet, int>();

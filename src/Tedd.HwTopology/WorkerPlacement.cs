@@ -6,6 +6,8 @@ public enum L3Preference
     /// <summary>
     /// The last (highest-indexed) L3 domain. It is the most distant from logical processor 0, where the OS runs most
     /// interrupt and DPC work. On a dual-CCD AMD X3D CPU this is usually the CCD with the higher clock frequency.
+    /// Processors with no L3 cache (<see cref="L3Domain.IsSynthetic"/>, for example the low-power E-cores of Intel Core
+    /// Ultra) are selected only when no domain with an L3 cache is available.
     /// </summary>
     Last = 0,
     /// <summary>The L3 domain with the largest cache (for example the V-Cache CCD). Use it for working sets that are larger than the smaller L3.</summary>
@@ -325,7 +327,7 @@ public sealed class WorkerPlacement
 
         if (options.Spillover == SpilloverMode.None)
         {
-            return new WorkerPlacement(workers, workerDomains, primaryIndex, false);
+            return new WorkerPlacement(workers, workerDomains, -1, false);
         }
 
         // ---- 2. More than one L3 domain. Sequence: the primary domain, then the other domains from the last to the first.
@@ -345,6 +347,8 @@ public sealed class WorkerPlacement
             order[i] = (order[i].Index, trimmed);
         }
         order.RemoveAll(static d => d.Set.IsEmpty);
+        // The preferred domain can be empty after the removal of the core of processor 0.
+        primaryIndex = order[0].Index;
 
         int assigned = 0;
         if (options.Spillover == SpilloverMode.Balanced)
@@ -455,19 +459,24 @@ public sealed class WorkerPlacement
 
     private static int SelectPrimary(HardwareTopology topology, List<(int Index, CpuSet Set)> domains, L3Preference preference)
     {
+        if (preference == L3Preference.First) return 0;
+
+        // A synthetic domain has no L3 cache (for example the low-power E-cores of Intel Core Ultra). Use it only when
+        // no domain with an L3 cache is available.
+        int last = domains.FindLastIndex(d => !topology.L3Domains[d.Index].IsSynthetic);
+        if (last < 0) last = domains.Count - 1;
+
         switch (preference)
         {
-            case L3Preference.First:
-                return 0;
             case L3Preference.Largest:
-                int best = domains.Count - 1;
-                for (int i = domains.Count - 2; i >= 0; i--)
+                int best = last;
+                for (int i = domains.Count - 1; i >= 0; i--)
                 {
                     if (topology.L3Domains[domains[i].Index].CacheSizeBytes > topology.L3Domains[domains[best].Index].CacheSizeBytes) best = i;
                 }
                 return best;
             default:
-                return domains.Count - 1;
+                return last;
         }
     }
 }
