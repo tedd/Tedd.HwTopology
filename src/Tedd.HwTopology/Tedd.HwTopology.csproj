@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IsAotCompatible>true</IsAotCompatible>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Version>0.1.0</Version>
+    <PackageId>Tedd.HwTopology</PackageId>
+    <Authors>Tedd Hansen</Authors>
+    <Description>Hardware topology discovery and placement for .NET 10 on Windows and Linux: logical processors, physical cores, SMT, hybrid P/E-cores, L1/L2/L3 cache domains, multi-CCD (Infinity Fabric) detection, asymmetric X3D cache, NUMA nodes, processor groups above 64 CPUs, process and thread affinity, L3-confined worker placement, cache-line-aligned and NUMA-local buffers, and best-effort SMBIOS memory channels. Results are cached after the first lookup. NativeAOT compatible.</Description>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageProjectUrl>https://github.com/tedd/Tedd.HwTopology</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/tedd/Tedd.HwTopology</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageTags>topology;cpu;numa;cache;l3;affinity;hybrid;smt;performance;hardware</PackageTags>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <Deterministic>true</Deterministic>
+    <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Tedd.HwTopology.Tests" />
+    <None Include="..\..\LICENSE" Pack="true" PackagePath="" />
+    <None Include="..\..\README.md" Pack="true" PackagePath="" />
+    <None Include="..\..\AI-USAGE.md" Pack="true" PackagePath="" />
+  </ItemGroup>
+</Project>

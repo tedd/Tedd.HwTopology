@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10262c">
+  <meta name="description" content="Tedd.HwTopology is a .NET 10 library that discovers CPU topology, L3 cache domains, hybrid cores and NUMA nodes on Windows and Linux, and places threads and memory to match.">
+  <title>Tedd.HwTopology — Hardware topology for .NET</title>
+  <link rel="icon" href="assets/hwtopology-icon.svg" type="image/svg+xml">
+  <script>document.documentElement.classList.add('js')</script>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+  <link rel="stylesheet" href="https://tedd.no/shared/project.css">
+  <script src="https://tedd.no/shared/project.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <a class="brand" href="#top" aria-label="Tedd.HwTopology home">
+      <img src="assets/hwtopology-icon.svg" alt="">
+      <span>TEDD<span class="brand-slash">/</span>HWTOPOLOGY</span>
+    </a>
+    <nav aria-label="Primary navigation">
+      <a href="#discover">Discover</a>
+      <a href="#placement">Placement</a>
+      <a href="#code">Code</a>
+      <a href="#act">Act</a>
+      <a href="#ai">AI agents</a>
+      <a href="docs.html">Docs</a>
+      <a href="https://github.com/tedd/Tedd.HwTopology">Source</a>
+      <a class="nav-cta" href="docs.html#start">Get started</a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="top">
+      <div class="grid-field" aria-hidden="true"></div>
+      <div class="hero-copy">
+        <p class="eyebrow"><span></span> Hardware topology for .NET</p>
+        <h1>Know the machine.<br><em>Place the threads.</em></h1>
+        <p class="lede">One library for the standard hardware lookups of performance code: cores, SMT, hybrid P/E-cores, L3 cache domains, NUMA nodes and processor groups. Direct Windows and Linux calls, read one time and cached.</p>
+        <div class="actions">
+          <a class="button primary" href="docs.html">Read documentation <span aria-hidden="true">→</span></a>
+          <a class="button secondary" href="#discover">See what it detects <span aria-hidden="true">↓</span></a>
+          <a class="button secondary" href="https://github.com/tedd/Tedd.HwTopology">Source <span aria-hidden="true">↗</span></a>
+        </div>
+        <p class="development-note"><span></span><strong>Status:</strong> version 0.1 · .NET 10 · Windows and Linux</p>
+      </div>
+
+      <div class="topo-panel" aria-label="Example: a CPU with two L3 cache domains. Workers are placed on the physical cores of the last domain.">
+        <div class="panel-bar"><span></span><span></span><span></span><b>topology.map — 16 cores / 32 threads</b></div>
+        <div class="topo-domains" aria-hidden="true">
+          <div class="topo-domain"><small>L3 DOMAIN 0 · 32 MIB</small><strong>CPU 0–15</strong><div class="topo-cores"><div class="topo-core irq"><i></i><i></i></div><div class="topo-core"><i></i><i></i></div><div class="topo-core"><i></i><i></i></div><div class="topo-core"><i></i><i></i></div><div class="topo-core"><i></i><i></i></div><div class="topo-core"><i></i><i></i></div><div class="topo-core"><i></i><i></i></div><div class="topo-core"><i></i><i></i></div></div></div>
+          <div class="topo-link">INTERCONNECT</div>
+          <div class="topo-domain preferred"><small>L3 DOMAIN 1 · 32 MIB · LAST</small><strong>CPU 16–31</strong><div class="topo-cores"><div class="topo-core"><i></i><i></i></div><div class="topo-core"><i></i><i></i></div><div class="topo-core"><i></i><i></i></div><div class="topo-core"><i></i><i></i></div><div class="topo-core"><i></i><i></i></div><div class="topo-core"><i></i><i></i></div><div class="topo-core"><i></i><i></i></div><div class="topo-core"><i></i><i></i></div></div></div>
+        </div>
+        <p class="topo-legend" aria-hidden="true"><span><i class="on"></i>Worker on a physical core</span><span><i></i>Free hardware thread</span><span><i class="irq"></i>Core of CPU 0: interrupt work</span></p>
+      </div>
+    </section>
+
+    <section class="proof-strip" aria-label="Library summary">
+      <p><strong>Windows + Linux</strong><span>Direct OS calls, no dependencies</span></p>
+      <p><strong>1 query, then cached</strong><span>Lookups are array reads</span></p>
+      <p><strong>&gt; 64 CPUs · NUMA · hybrid</strong><span>Processor groups, nodes, P/E-cores</span></p>
+      <p><strong>36 tests · AOT-compatible</strong><span>Fixtures for hardware you do not have</span></p>
+    </section>
+
+    <section class="section-shell" id="discover">
+      <div class="section-intro reveal">
+        <div><p class="eyebrow">Discovery</p><h2>The facts that<br>placement needs.</h2></div>
+        <p><code>HardwareTopology.Current</code> reads the OS one time and keeps an immutable snapshot. These facts do not change without a restart of the machine.</p>
+      </div>
+
+      <div class="mode-grid">
+        <article class="mode-card featured reveal"><span class="mode-number">01</span><p class="mode-wire">CACHE</p><h3>L3 domains</h3><p>Each last-level cache and the processors that share it: AMD CCDs, sockets, clusters. Size, line size, and the largest domain on asymmetric X3D CPUs.</p></article>
+        <article class="mode-card reveal"><span class="mode-number">02</span><p class="mode-wire">CORES</p><h3>Cores and SMT</h3><p>Physical cores, their hardware threads, and one primary thread for each core. No 64-processor limit.</p></article>
+        <article class="mode-card reveal"><span class="mode-number">03</span><p class="mode-wire">HYBRID</p><h3>P-cores and E-cores</h3><p>Efficiency classes from Windows, and from <code>cpu_capacity</code> or the Intel PMU lists on Linux. Intel hybrid and Arm big.LITTLE.</p></article>
+        <article class="mode-card reveal"><span class="mode-number">04</span><p class="mode-wire">NUMA</p><h3>Nodes and memory</h3><p>NUMA nodes, their processors, node memory and distances. Node-local allocation with <code>NumaMemory</code>.</p></article>
+        <article class="mode-card reveal"><span class="mode-number">05</span><p class="mode-wire">INTERCONNECT</p><h3>Multi-CCD and sockets</h3><p>More than one L3 domain in one package: the Infinity Fabric boundary on AMD. More than one package: the socket boundary.</p></article>
+        <article class="mode-card reveal"><span class="mode-number">06</span><p class="mode-wire">PROCESS</p><h3>Process limits</h3><p>The processors that the process can use: affinity masks, container cpusets, <code>taskset</code>. Kept apart from the machine facts because it can change.</p></article>
+      </div>
+    </section>
+
+    <section class="dark-section section-shell" id="placement">
+      <div class="architecture-copy reveal">
+        <p class="eyebrow">Placement policy</p>
+        <h2>One L3 domain while the work fits.</h2>
+        <p>Threads that share queues and atomics exchange cache lines. In one L3 domain that exchange stays in the shared cache. The planner gives each worker a set of permitted processors, and the OS scheduler selects in that set.</p>
+        <ul class="check-list">
+          <li><strong>Last domain first</strong> — the most distant from logical processor 0, where the OS runs most interrupt and DPC work</li>
+          <li><strong>P-cores, then physical cores, then SMT siblings</strong> — each step only when the previous one is too small</li>
+          <li><strong>Controlled spillover</strong> — fill domains in sequence, or divide in proportion with <code>SpilloverMode.Balanced</code></li>
+          <li><strong>Safe defaults</strong> — no pinning on an estimated topology, and no exception when the OS refuses</li>
+        </ul>
+      </div>
+
+      <div class="stack-diagram reveal" aria-label="The four layers of the library">
+        <div class="stack-layer application"><span>01</span><div><small>MACHINE FACTS</small><strong>HardwareTopology · CpuInfo</strong></div><b>cached · immutable</b></div>
+        <div class="stack-layer host"><span>02</span><div><small>PROCESS LIMITS</small><strong>ProcessAffinity</strong></div><b>cached · refreshable</b></div>
+        <div class="stack-layer protocol"><span>03</span><div><small>POLICY</small><strong>WorkerPlacement</strong></div><b>plan · no side effects</b></div>
+        <div class="stack-layer transport"><span>04</span><div><small>ACTIONS</small><strong>ThreadAffinity · buffers</strong></div><b>pin · allocate</b></div>
+      </div>
+    </section>
+
+    <section class="configure section-shell" id="code">
+      <div class="section-intro reveal">
+        <div><p class="eyebrow">In code</p><h2>Plan one time.<br>Apply on each worker.</h2></div>
+        <p>The plan is immutable. Make it at startup, keep it, and apply it at the start of each dedicated worker thread.</p>
+      </div>
+      <div class="code-window reveal" aria-label="Worker placement example">
+        <div class="window-bar"><span></span><span></span><span></span><b>Workers.cs</b><button type="button" data-copy="HardwareTopology hw = HardwareTopology.Current;&#10;WorkerPlacement plan = hw.PlanWorkers(8);&#10;&#10;for (int i = 0; i &lt; plan.WorkerCount; i++)&#10;{&#10;    int worker = i;&#10;    new Thread(() =&gt;&#10;    {&#10;        plan.TryApplyToCurrentThread(worker);&#10;        RunWorker(worker);&#10;    }) { IsBackground = true }.Start();&#10;}">Copy</button></div>
+        <pre><code><span class="code-type">HardwareTopology</span> hw = <span class="code-type">HardwareTopology</span>.Current;   <span class="code-comment">// OS query one time, then cached</span>
+<span class="code-type">WorkerPlacement</span> plan = hw.<span class="code-call">PlanWorkers</span>(<span class="code-number">8</span>);          <span class="code-comment">// last L3 domain, physical cores first</span>
+
+<span class="code-keyword">for</span> (<span class="code-keyword">int</span> i = <span class="code-number">0</span>; i &lt; plan.WorkerCount; i++)
+{
+    <span class="code-keyword">int</span> worker = i;
+    <span class="code-keyword">new</span> <span class="code-type">Thread</span>(() =&gt;
+    {
+        plan.<span class="code-call">TryApplyToCurrentThread</span>(worker);      <span class="code-comment">// best-effort, never throws</span>
+        <span class="code-call">RunWorker</span>(worker);
+    }) { IsBackground = <span class="code-keyword">true</span> }.<span class="code-call">Start</span>();
+}</code></pre>
+        <div class="code-caption"><span>NO HARDCODED MASKS</span><span>HONORS PROCESS AFFINITY</span><span>BEST-EFFORT, NO EXCEPTIONS</span></div>
+      </div>
+    </section>
+
+    <section class="section-shell" id="act">
+      <div class="section-intro reveal">
+        <div><p class="eyebrow">Actions</p><h2>Threads and memory<br>that match the hardware.</h2></div>
+        <p>Small, explicit tools for the code that owns its threads and its buffers. <a href="docs.html#affinity" style="color: var(--aqua); font-weight: 600;">Read the rules for pinning →</a></p>
+      </div>
+
+      <div class="mode-grid">
+        <article class="mode-card reveal"><span class="mode-number">01</span><p class="mode-wire">THREADS</p><h3>Pin and restore</h3><p><code>ThreadAffinity.Pin(set)</code> returns a scope that puts the previous affinity back. Processor groups on Windows, <code>sched_setaffinity</code> on Linux.</p></article>
+        <article class="mode-card featured reveal"><span class="mode-number">02</span><p class="mode-wire">FALSE SHARING</p><h3>Aligned buffers and padding</h3><p><code>AlignedBuffer.AllocateCacheAligned&lt;T&gt;</code> owns all cache lines that it touches. <code>CachePadded&lt;T&gt;</code> isolates per-thread counters.</p></article>
+        <article class="mode-card reveal"><span class="mode-number">03</span><p class="mode-wire">NUMA</p><h3>Node-local memory</h3><p><code>NumaMemory.Allocate</code> uses <code>VirtualAllocExNuma</code> or <code>mmap</code> + <code>mbind</code>. <code>FirstTouch</code> places existing memory with the thread that uses it.</p></article>
+      </div>
+    </section>
+
+    <section class="status section-shell" id="ai">
+      <div class="status-card reveal">
+        <div class="status-copy">
+          <p class="eyebrow">For AI coding agents</p>
+          <h2>Instructions that an<br>agent can follow.</h2>
+          <p>The repository contains one file that tells an AI coding agent what the library is for, when to use it, the rules for safe pinning, and recipes for each task. The site serves the same file as <code>llms.txt</code>.</p>
+          <div class="actions">
+            <a class="button primary" href="llms.txt">Open llms.txt <span aria-hidden="true">→</span></a>
+            <a class="button secondary" href="https://github.com/tedd/Tedd.HwTopology/blob/main/AI-USAGE.md">AI-USAGE.md on GitHub</a>
+          </div>
+        </div>
+        <div class="status-list" aria-label="Contents of the AI instructions">
+          <p><span>WHEN</span><strong>Which task maps to which type</strong></p>
+          <p><span>MODEL</span><strong>Facts, limits, policy, actions</strong></p>
+          <p><span>RULES</span><strong>Ten rules for correct pinning and allocation</strong></p>
+          <p><span>RECIPES</span><strong>Copy-ready code for each task</strong></p>
+          <p><span>EDGE</span><strong>VMs, containers, &gt; 64 CPUs, fallback</strong></p>
+          <p><span>MIGRATE</span><strong>Replace hand-written P/Invoke topology code</strong></p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <a class="brand" href="#top"><img src="assets/hwtopology-icon.svg" alt=""><span>TEDD/HWTOPOLOGY</span></a>
+    <p>Hardware topology discovery and placement for .NET.</p>
+    <div><a href="docs.html">Docs</a><a href="llms.txt">llms.txt</a><a href="https://github.com/tedd/Tedd.HwTopology">Source</a><a href="https://github.com/tedd/Tedd.HwTopology/blob/main/LICENSE">Apache-2.0</a></div>
+  </footer>
+</body>
+</html>

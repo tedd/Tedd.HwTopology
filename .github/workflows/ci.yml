@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - site/**
+      - LICENSE
+  pull_request:
+    paths-ignore:
+      - '**.md'
+      - site/**
+      - LICENSE
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Test
+        run: dotnet test tests/Tedd.HwTopology.Tests -c Release
+      # The sample reads the real OS topology, pins a thread and allocates NUMA memory on each runner type.
+      - name: Run sample on this runner
+        run: dotnet run --project samples/HwInfo -c Release
+      # NativeAOT: compile the sample to native code and run it. This proves the AOT-compatible claim.
+      - name: NativeAOT publish and run
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          dotnet publish samples/HwInfo -c Release -r linux-x64 -p:PublishAot=true -o aot
+          ./aot/HwInfo

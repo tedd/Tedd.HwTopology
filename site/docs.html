@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10262c">
+  <meta name="description" content="Documentation for Tedd.HwTopology: CPU topology, L3 cache domains, NUMA, worker placement, thread affinity and aligned buffers for .NET on Windows and Linux.">
+  <title>Documentation — Tedd.HwTopology</title>
+  <link rel="icon" href="assets/hwtopology-icon.svg" type="image/svg+xml">
+  <script>document.documentElement.classList.add('js')</script>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+  <link rel="stylesheet" href="https://tedd.no/shared/project.css">
+  <script src="https://tedd.no/shared/project.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <a class="brand" href="index.html" aria-label="Tedd.HwTopology home">
+      <img src="assets/hwtopology-icon.svg" alt="">
+      <span>TEDD<span class="brand-slash">/</span>HWTOPOLOGY</span>
+    </a>
+    <nav aria-label="Primary navigation">
+      <a href="index.html#discover">Discover</a>
+      <a href="index.html#placement">Placement</a>
+      <a href="index.html#act">Act</a>
+      <a href="index.html#ai">AI agents</a>
+      <a href="docs.html" style="color: var(--aqua-dark);">Docs</a>
+      <a href="https://github.com/tedd/Tedd.HwTopology">Source</a>
+      <a class="nav-cta" href="#start">Get started</a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="docs-hero" id="top">
+      <div class="docs-hero-inner">
+        <p class="eyebrow"><span></span> Tedd.HwTopology Documentation</p>
+        <h1>Discovery, placement<br><em>&amp; memory guide.</em></h1>
+        <p class="lede">How to read the hardware topology, plan worker threads for L3 cache domains and NUMA nodes, pin threads safely, and allocate aligned and node-local memory. Version 0.1, .NET 10, Windows and Linux.</p>
+        <div class="actions">
+          <a class="button primary" href="#start">Get started <span aria-hidden="true">↓</span></a>
+          <a class="button secondary" href="llms.txt">AI instructions (llms.txt)</a>
+          <a class="button secondary" href="https://github.com/tedd/Tedd.HwTopology">GitHub Repository <span aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+    </section>
+
+    <div class="docs-shell">
+      <aside class="docs-toc" aria-label="Documentation sections">
+        <p class="docs-toc-title">On this page</p>
+        <ul>
+          <li><a href="#start">1. Get started</a></li>
+          <li><a href="#model">2. The four layers</a></li>
+          <li><a href="#facts">3. Machine facts</a></li>
+          <li><a href="#placement">4. Worker placement</a></li>
+          <li><a href="#affinity">5. Thread affinity</a></li>
+          <li><a href="#memory">6. Buffers and NUMA memory</a></li>
+          <li><a href="#testing">7. Tests without the hardware</a></li>
+          <li><a href="#behavior">8. Behavior and limits</a></li>
+          <li><a href="#platforms">9. Platform interfaces</a></li>
+          <li><a href="#migrate">10. Replace local code</a></li>
+          <li><a href="#ai">11. AI agents</a></li>
+        </ul>
+        <div class="docs-toc-divider"></div>
+        <ul>
+          <li><a href="index.html">← Back to overview</a></li>
+          <li><a href="llms.txt">llms.txt ↗</a></li>
+        </ul>
+      </aside>
+
+      <div class="docs-content">
+        <section class="docs-section" id="start">
+          <p class="eyebrow">Get started</p>
+          <h2>Reference the library and read the machine</h2>
+          <p>The library has no dependencies. It targets .NET 10 and is compatible with NativeAOT. Version 0.1 is not on NuGet at this time: reference the project from source.</p>
+          <div class="docs-code">
+            <div class="window-bar"><span></span><span></span><span></span><b>Terminal</b><button type="button" data-copy="git clone https://github.com/tedd/Tedd.HwTopology&#10;dotnet add reference Tedd.HwTopology/src/Tedd.HwTopology/Tedd.HwTopology.csproj&#10;dotnet run --project Tedd.HwTopology/samples/HwInfo -c Release">Copy</button></div>
+            <pre><code>git clone https://github.com/tedd/Tedd.HwTopology
+dotnet add reference Tedd.HwTopology/src/Tedd.HwTopology/Tedd.HwTopology.csproj
+dotnet run --project Tedd.HwTopology/samples/HwInfo -c Release</code></pre>
+          </div>
+          <p>The <code>HwInfo</code> sample prints all facts for the machine, some placement plans, and a self-check of pinning and buffers. Run it first on each new machine.</p>
+          <div class="docs-code">
+            <div class="window-bar"><span></span><span></span><span></span><b>Program.cs</b><button type="button" data-copy="using Tedd.HwTopology;&#10;&#10;HardwareTopology hw = HardwareTopology.Current;   // OS query one time, then cached&#10;Console.WriteLine(CpuInfo.Current);               // brand, family, model, vector width&#10;Console.Write(hw.Describe());                     // cores, caches, L3 domains, NUMA nodes&#10;&#10;int physical = hw.PhysicalCoreCount;&#10;bool smt = hw.SmtEnabled;&#10;int line = hw.CacheLineSize;                      // 64 on x86, 64 or 128 on Arm64&#10;long l3 = hw.L3CacheSizeBytes;                    // largest L3 instance">Copy</button></div>
+            <pre><code><span class="code-keyword">using</span> <span class="code-type">Tedd</span>.<span class="code-type">HwTopology</span>;
+
+<span class="code-type">HardwareTopology</span> hw = <span class="code-type">HardwareTopology</span>.<span class="code-type">Current</span>;   <span class="code-comment">// OS query one time, then cached</span>
+<span class="code-type">Console</span>.<span class="code-type">WriteLine</span>(<span class="code-type">CpuInfo</span>.<span class="code-type">Current</span>);               <span class="code-comment">// brand, family, model, vector width</span>
+<span class="code-type">Console</span>.<span class="code-type">Write</span>(hw.<span class="code-type">Describe</span>());                     <span class="code-comment">// cores, caches, L3 domains, NUMA nodes</span>
+
+<span class="code-keyword">int</span> physical = hw.<span class="code-type">PhysicalCoreCount</span>;
+<span class="code-keyword">bool</span> smt = hw.<span class="code-type">SmtEnabled</span>;
+<span class="code-keyword">int</span> line = hw.<span class="code-type">CacheLineSize</span>;                      <span class="code-comment">// 64 on x86, 64 or 128 on Arm64</span>
+<span class="code-keyword">long</span> l3 = hw.<span class="code-type">L3CacheSizeBytes</span>;                    <span class="code-comment">// largest L3 instance</span></code></pre>
+          </div>
+          <div class="docs-callout">
+            <strong>Cached after the first access:</strong> the first use of <code>HardwareTopology.Current</code> does the OS query. Each subsequent use returns the same immutable object. Lookups by processor index are array reads and do not allocate.
+          </div>
+        </section>
+
+        <section class="docs-section" id="model">
+          <p class="eyebrow">Mental model</p>
+          <h2>The four layers</h2>
+          <p>Keep the layers apart. Facts do not change without a restart of the machine. Process limits can change. Policy makes a plan and has no side effects. Only actions change thread state or allocate memory.</p>
+          <div class="docs-card-grid">
+            <article class="docs-card"><h4>1. Machine facts</h4><p><code>HardwareTopology</code>, <code>CpuInfo</code>, <code>MemoryInfo</code>. Read one time, cached for the process, immutable.</p></article>
+            <article class="docs-card"><h4>2. Process limits</h4><p><code>ProcessAffinity.Allowed</code>: affinity mask, container cpuset, <code>taskset</code>. Cached. Call <code>ProcessAffinity.Refresh()</code> for a new value.</p></article>
+            <article class="docs-card"><h4>3. Policy</h4><p><code>WorkerPlacement</code> makes a plan from layers 1 and 2. It does not change thread state.</p></article>
+            <article class="docs-card"><h4>4. Actions</h4><p><code>ThreadAffinity</code>, <code>AlignedBuffer</code>, <code>NumaMemory</code> and <code>CachePadded&lt;T&gt;</code>.</p></article>
+          </div>
+          <h3>Processor identity</h3>
+          <p>Each logical processor has one <strong>global index</strong>. On Windows it is <code>group * 64 + number</code>. On Linux it is the kernel CPU id. <code>CpuSet</code> is an immutable set of global indices with no 64-processor limit. Its text format is the Linux cpulist format, for example <code>0-7,16-23</code>. An empty <code>CpuSet</code> means "no explicit affinity".</p>
+          <p>L3 domains are sorted by lowest processor index. <code>LastL3Domain</code> is the most distant from logical processor 0.</p>
+        </section>
+
+        <section class="docs-section" id="facts">
+          <p class="eyebrow">Discovery</p>
+          <h2>Machine facts</h2>
+          <p>All members are on <code>HardwareTopology.Current</code> unless the table shows a different type.</p>
+          <div class="docs-table-wrap">
+            <table class="docs-table">
+              <thead><tr><th>Fact</th><th>Member</th><th>Source</th></tr></thead>
+              <tbody>
+                <tr><td>Logical processors, cores, SMT</td><td><code>Processors</code>, <code>Cores</code>, <code>PhysicalCoreCount</code>, <code>SmtEnabled</code>, <code>PrimaryThreads</code></td><td>OS</td></tr>
+                <tr><td>Caches (L1 to L3)</td><td><code>Caches</code>, <code>CacheLineSize</code>, <code>L2CacheSizeBytes</code>, <code>L3CacheSizeBytes</code>, <code>TotalL3CacheBytes</code></td><td>OS</td></tr>
+                <tr><td>L3 domains</td><td><code>L3Domains</code>, <code>FirstL3Domain</code>, <code>LastL3Domain</code>, <code>LargestL3Domain</code></td><td>OS</td></tr>
+                <tr><td>Hybrid CPU</td><td><code>IsHybrid</code>, <code>PerformanceProcessors</code>, <code>EfficiencyProcessors</code></td><td>OS efficiency class / <code>cpu_capacity</code></td></tr>
+                <tr><td>Asymmetric L3 (X3D)</td><td><code>HasAsymmetricL3Cache</code></td><td>Derived: L3 sizes are not equal</td></tr>
+                <tr><td>Infinity Fabric boundary</td><td><code>HasInfinityFabricBoundary</code></td><td>Derived: AMD and more than one L3 domain in one package</td></tr>
+                <tr><td>Packages and processor groups</td><td><code>PackageCount</code>, <code>ProcessorGroupCount</code></td><td>OS</td></tr>
+                <tr><td>NUMA</td><td><code>IsNuma</code>, <code>NumaNodes</code> (processors, memory, distances)</td><td>OS</td></tr>
+                <tr><td>CPU identity and SIMD</td><td><code>CpuInfo.Current</code>: vendor, brand, family, model, <code>Features</code>, <code>MaxVectorBits</code></td><td>CPUID and .NET intrinsics</td></tr>
+                <tr><td>Memory modules and channels</td><td><code>MemoryInfo.Current</code>: modules, speed, <code>PopulatedChannelCount</code></td><td>SMBIOS. The channel count is an estimate</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="docs-callout warn">
+            <strong>Two facts are not direct measurements:</strong> no OS interface reports the Infinity Fabric interconnect, thus <code>HasInfinityFabricBoundary</code> is derived from the vendor and the L3 layout. <code>MemoryInfo.PopulatedChannelCount</code> is an estimate from firmware slot names and is <code>null</code> when there is no data. Do not make correctness depend on them.
+          </div>
+          <h3>SIMD support</h3>
+          <p>In a hot path, use <code>Avx2.IsSupported</code>, <code>Vector256.IsHardwareAccelerated</code> and similar directly: the JIT makes them constants. <code>CpuInfo.Current.Features</code> is for logs, diagnostics and configuration.</p>
+        </section>
+
+        <section class="docs-section" id="placement">
+          <p class="eyebrow">Policy</p>
+          <h2>Worker placement</h2>
+          <p>Threads that share queues, locks and atomics exchange cache lines. In one L3 domain that exchange stays in the shared cache. Between domains it goes through the interconnect (Infinity Fabric between AMD CCDs, or the link between sockets), which is slower.</p>
+          <div class="docs-code">
+            <div class="window-bar"><span></span><span></span><span></span><b>Workers.cs</b><button type="button" data-copy="WorkerPlacement plan = HardwareTopology.Current.PlanWorkers(workerCount);   // default policy&#10;&#10;for (int i = 0; i &lt; workerCount; i++)&#10;{&#10;    int worker = i;&#10;    new Thread(() =&gt;&#10;    {&#10;        plan.TryApplyToCurrentThread(worker);   // false = not pinned; continue&#10;        RunWorker(worker);&#10;    }) { IsBackground = true, Name = $&quot;worker-{worker}&quot; }.Start();&#10;}">Copy</button></div>
+            <pre><code><span class="code-type">WorkerPlacement</span> plan = <span class="code-type">HardwareTopology</span>.<span class="code-type">Current</span>.<span class="code-type">PlanWorkers</span>(workerCount);   <span class="code-comment">// default policy</span>
+
+<span class="code-keyword">for</span> (<span class="code-keyword">int</span> i = 0; i &lt; workerCount; i++)
+{
+    <span class="code-keyword">int</span> worker = i;
+    <span class="code-keyword">new</span> <span class="code-type">Thread</span>(() =&gt;
+    {
+        plan.<span class="code-type">TryApplyToCurrentThread</span>(worker);   <span class="code-comment">// false = not pinned; continue</span>
+        <span class="code-type">RunWorker</span>(worker);
+    }) { <span class="code-type">IsBackground</span> = <span class="code-keyword">true</span>, <span class="code-type">Name</span> = $&quot;worker-{worker}&quot; }.<span class="code-type">Start</span>();
+}</code></pre>
+          </div>
+          <h3>Default policy</h3>
+          <ul class="docs-list">
+            <li>All workers in the <strong>last L3 domain</strong> when they fit. The OS runs most interrupt and DPC work near logical processor 0.</li>
+            <li><strong>P-cores before E-cores</strong> on hybrid CPUs.</li>
+            <li><strong>One thread for each physical core</strong> before SMT siblings.</li>
+            <li>Not on the core of processor 0 when other processors are sufficient.</li>
+            <li>When the workers do not fit: fill the last domain fully and continue with the previous domain.</li>
+            <li>Only processors in <code>ProcessAffinity.Allowed</code>.</li>
+          </ul>
+          <p>Each worker gets a set of permitted processors, not one processor. The OS scheduler selects the processor in the set.</p>
+          <h3>Change the policy</h3>
+          <div class="docs-code">
+            <div class="window-bar"><span></span><span></span><span></span><b>Policy.cs</b><button type="button" data-copy="var options = new PlacementOptions&#10;{&#10;    L3Preference = L3Preference.Largest,        // X3D: working set larger than the small L3&#10;    Spillover = SpilloverMode.Balanced,         // all workers active at the same time&#10;    PreferPhysicalCores = true,&#10;    AvoidProcessorZero = true,&#10;    NumaNodeIndex = null,                       // or one node index&#10;};&#10;WorkerPlacement plan = hw.PlanWorkers(24, options);&#10;&#10;// A degree of parallelism that stays in one L3 domain:&#10;int dop = Math.Min(workItems, WorkerPlacement.GetSingleDomainCapacity(hw, physicalCoresOnly: true));">Copy</button></div>
+            <pre><code><span class="code-keyword">var</span> options = <span class="code-keyword">new</span> PlacementOptions
+{
+    <span class="code-type">L3Preference</span> = <span class="code-type">L3Preference</span>.<span class="code-type">Largest</span>,        <span class="code-comment">// X3D: working set larger than the small L3</span>
+    <span class="code-type">Spillover</span> = <span class="code-type">SpilloverMode</span>.<span class="code-type">Balanced</span>,         <span class="code-comment">// all workers active at the same time</span>
+    <span class="code-type">PreferPhysicalCores</span> = <span class="code-keyword">true</span>,
+    <span class="code-type">AvoidProcessorZero</span> = <span class="code-keyword">true</span>,
+    <span class="code-type">NumaNodeIndex</span> = <span class="code-keyword">null</span>,                       <span class="code-comment">// or one node index</span>
+};
+<span class="code-type">WorkerPlacement</span> plan = hw.<span class="code-type">PlanWorkers</span>(24, options);
+
+<span class="code-comment">// A degree of parallelism that stays in one L3 domain:</span>
+<span class="code-keyword">int</span> dop = <span class="code-type">Math</span>.<span class="code-type">Min</span>(workItems, <span class="code-type">WorkerPlacement</span>.<span class="code-type">GetSingleDomainCapacity</span>(hw, physicalCoresOnly: <span class="code-keyword">true</span>));</code></pre>
+          </div>
+          <div class="docs-table-wrap">
+            <table class="docs-table">
+              <thead><tr><th>Mode</th><th>Behavior</th><th>Use</th></tr></thead>
+              <tbody>
+                <tr><td><code>FillInOrder</code> (default)</td><td>Workers <code>0..k-1</code> are in the primary domain for each <code>k</code> that fits. The subsequent workers go to the previous domain.</td><td>Pools that start workers in index sequence as load increases</td></tr>
+                <tr><td><code>Balanced</code></td><td>The smallest number of domains. Workers divided in proportion to capacity.</td><td>All workers are active at the same time</td></tr>
+                <tr><td><code>None</code></td><td>No pinning when the workers do not fit in one domain.</td><td>Confinement or nothing</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <h3>More placement tools</h3>
+          <ul class="docs-list">
+            <li><code>WorkerPlacement.GetActivationOrder(hw)</code> gives one slot for each allowed processor, best first: physical cores of the preferred L3 domain, its SMT siblings, then the other domains. Use it for pools that give each worker one processor.</li>
+            <li><code>plan.GetWorkersInL3Domain(domain)</code> gives the workers in one domain. With <code>hw.GetL3DomainIndex(cpu)</code> a scheduler can wake a helper that shares the L3 cache of the caller.</li>
+            <li><code>WorkerPlacement.GetRelaxedProcessors(hw)</code> gives the wide set for workers that must leave a saturated domain.</li>
+          </ul>
+          <p><code>L3Preference</code> selects the primary domain: <code>Last</code> (default), <code>Largest</code> (asymmetric X3D CPUs, when the working set is larger than the small L3) or <code>First</code>.</p>
+          <div class="docs-callout warn">
+            <strong>Measure:</strong> a placement policy is a hypothesis. Compare unpinned, first-L3, last-L3 (logical and physical-only) and spillover on the target machine before you keep a policy. Virtual machines frequently report a synthetic topology (<code>CpuInfo.Current.IsHypervisorPresent</code>).
+          </div>
+        </section>
+
+        <section class="docs-section" id="affinity">
+          <p class="eyebrow">Actions</p>
+          <h2>Thread affinity</h2>
+          <div class="docs-code">
+            <div class="window-bar"><span></span><span></span><span></span><b>Pin.cs</b><button type="button" data-copy="using (ThreadAffinity.Pin(hw.LastL3Domain.PrimaryThreads))&#10;{&#10;    RunMeasurement();&#10;}   // previous affinity is back&#10;&#10;// The L3 domain of the processor that runs this thread (array read, -1 = unknown):&#10;int domain = hw.GetL3DomainIndex(ThreadAffinity.GetCurrentProcessorIndex());">Copy</button></div>
+            <pre><code><span class="code-keyword">using</span> (<span class="code-type">ThreadAffinity</span>.<span class="code-type">Pin</span>(hw.<span class="code-type">LastL3Domain</span>.<span class="code-type">PrimaryThreads</span>))
+{
+    <span class="code-type">RunMeasurement</span>();
+}   <span class="code-comment">// previous affinity is back</span>
+
+<span class="code-comment">// The L3 domain of the processor that runs this thread (array read, -1 = unknown):</span>
+<span class="code-keyword">int</span> domain = hw.<span class="code-type">GetL3DomainIndex</span>(<span class="code-type">ThreadAffinity</span>.<span class="code-type">GetCurrentProcessorIndex</span>());</code></pre>
+          </div>
+          <h3>Rules for pinning</h3>
+          <ul class="docs-list">
+            <li><strong>Pin only threads that you own:</strong> threads that you made with <code>new Thread(...)</code> for one job. Do not pin thread-pool threads, <code>Task.Run</code> bodies, <code>async</code> continuations or the threads of your caller. The affinity stays on the thread.</li>
+            <li><strong>All affinity calls are best-effort.</strong> They return <code>false</code> and do not throw. Code must be correct when pinning fails.</li>
+            <li><strong>Do not pin when <code>IsFallback</code> is true.</strong> <code>PlanWorkers</code> returns an unpinned plan in that condition.</li>
+            <li><strong>Never hardcode</strong> core counts, masks or CCD layouts. Get them from the topology.</li>
+          </ul>
+        </section>
+
+        <section class="docs-section" id="memory">
+          <p class="eyebrow">Actions</p>
+          <h2>Buffers and NUMA memory</h2>
+          <h3>No false sharing</h3>
+          <p>Two threads that write to different variables in the same cache line invalidate the line for each other. <code>CachePadded&lt;T&gt;</code> puts 128 bytes of padding on each side of the value. <code>AlignedBuffer</code> gives native memory that starts and ends on a boundary.</p>
+          <div class="docs-code">
+            <div class="window-bar"><span></span><span></span><span></span><b>Buffers.cs</b><button type="button" data-copy="// Per-thread counters: each value has its own cache lines.&#10;var counters = new CachePadded&lt;long&gt;[workerCount];&#10;counters[worker].Value++;&#10;&#10;// A buffer that starts and ends on a cache-line boundary.&#10;using AlignedBuffer&lt;float&gt; data = AlignedBuffer.AllocateCacheAligned&lt;float&gt;(length);&#10;Span&lt;float&gt; span = data.Span;">Copy</button></div>
+            <pre><code><span class="code-comment">// Per-thread counters: each value has its own cache lines.</span>
+<span class="code-keyword">var</span> counters = <span class="code-keyword">new</span> <span class="code-type">CachePadded</span>&lt;<span class="code-keyword">long</span>&gt;[workerCount];
+counters[worker].Value++;
+
+<span class="code-comment">// A buffer that starts and ends on a cache-line boundary.</span>
+<span class="code-keyword">using</span> <span class="code-type">AlignedBuffer</span>&lt;<span class="code-keyword">float</span>&gt; data = <span class="code-type">AlignedBuffer</span>.<span class="code-type">AllocateCacheAligned</span>&lt;<span class="code-keyword">float</span>&gt;(length);
+<span class="code-type">Span</span>&lt;<span class="code-keyword">float</span>&gt; span = data.<span class="code-type">Span</span>;</code></pre>
+          </div>
+          <h3>NUMA-local memory</h3>
+          <p>Use <code>NumaNode.Id</code> (the OS node number) for <code>NumaMemory</code>. Use <code>NumaNode.Index</code> for <code>PlacementOptions.NumaNodeIndex</code> and for the <code>NumaNodes</code> span.</p>
+          <div class="docs-code">
+            <div class="window-bar"><span></span><span></span><span></span><b>Numa.cs</b><button type="button" data-copy="if (hw.IsNuma)&#10;{&#10;    NumaNode node = hw.NumaNodes[nodeIndex];&#10;    using NumaBuffer&lt;byte&gt; buffer = NumaMemory.Allocate&lt;byte&gt;(bytes, node.Id);   // node is a preference&#10;    WorkerPlacement plan = hw.PlanWorkers(n, new PlacementOptions { NumaNodeIndex = node.Index });&#10;}&#10;&#10;// Alternative for managed or existing memory: initialize it on the thread that will use it.&#10;NumaMemory.FirstTouch(span);">Copy</button></div>
+            <pre><code><span class="code-keyword">if</span> (hw.<span class="code-type">IsNuma</span>)
+{
+    <span class="code-type">NumaNode</span> node = hw.<span class="code-type">NumaNodes</span>[nodeIndex];
+    <span class="code-keyword">using</span> <span class="code-type">NumaBuffer</span>&lt;<span class="code-keyword">byte</span>&gt; buffer = <span class="code-type">NumaMemory</span>.<span class="code-type">Allocate</span>&lt;<span class="code-keyword">byte</span>&gt;(bytes, node.<span class="code-type">Id</span>);   <span class="code-comment">// node is a preference</span>
+    <span class="code-type">WorkerPlacement</span> plan = hw.<span class="code-type">PlanWorkers</span>(n, <span class="code-keyword">new</span> <span class="code-type">PlacementOptions</span> { <span class="code-type">NumaNodeIndex</span> = node.<span class="code-type">Index</span> });
+}
+
+<span class="code-comment">// Alternative for managed or existing memory: initialize it on the thread that will use it.</span>
+<span class="code-type">NumaMemory</span>.<span class="code-type">FirstTouch</span>(span);</code></pre>
+          </div>
+          <div class="docs-callout">
+            <strong>Dispose native buffers:</strong> <code>AlignedBuffer&lt;T&gt;</code> and <code>NumaBuffer&lt;T&gt;</code> hold native memory. Do not use <code>Span</code> or <code>Pointer</code> after <code>Dispose</code>.
+          </div>
+        </section>
+
+        <section class="docs-section" id="testing">
+          <p class="eyebrow">Testing</p>
+          <h2>Tests without the hardware</h2>
+          <p>Build a <code>TopologyDescription</code> for the machine that you want, and make a <code>HardwareTopology</code> from it. Write your code against a <code>HardwareTopology</code> parameter (default <code>HardwareTopology.Current</code>), then tests can supply a description.</p>
+          <div class="docs-code">
+            <div class="window-bar"><span></span><span></span><span></span><b>PlacementTests.cs</b><button type="button" data-copy="var d = new TopologyDescription { Vendor = CpuVendor.Amd };&#10;CpuSet ccd0 = d.AddCores(firstProcessor: 0, coreCount: 8, threadsPerCore: 2);&#10;CpuSet ccd1 = d.AddCores(firstProcessor: 16, coreCount: 8, threadsPerCore: 2);&#10;d.AddCache(3, CacheType.Unified, 96 &lt;&lt; 20, 64, ccd0);&#10;d.AddCache(3, CacheType.Unified, 32 &lt;&lt; 20, 64, ccd1);&#10;HardwareTopology x3d = HardwareTopology.Create(d);&#10;&#10;WorkerPlacement plan = x3d.PlanWorkers(8);   // uses the description, not the real process affinity">Copy</button></div>
+            <pre><code><span class="code-keyword">var</span> d = <span class="code-keyword">new</span> <span class="code-type">TopologyDescription</span> { <span class="code-type">Vendor</span> = <span class="code-type">CpuVendor</span>.<span class="code-type">Amd</span> };
+<span class="code-type">CpuSet</span> ccd0 = d.<span class="code-type">AddCores</span>(firstProcessor: 0, coreCount: 8, threadsPerCore: 2);
+<span class="code-type">CpuSet</span> ccd1 = d.<span class="code-type">AddCores</span>(firstProcessor: 16, coreCount: 8, threadsPerCore: 2);
+d.<span class="code-type">AddCache</span>(3, <span class="code-type">CacheType</span>.<span class="code-type">Unified</span>, 96 &lt;&lt; 20, 64, ccd0);
+d.<span class="code-type">AddCache</span>(3, <span class="code-type">CacheType</span>.<span class="code-type">Unified</span>, 32 &lt;&lt; 20, 64, ccd1);
+<span class="code-type">HardwareTopology</span> x3d = <span class="code-type">HardwareTopology</span>.<span class="code-type">Create</span>(d);
+
+<span class="code-type">WorkerPlacement</span> plan = x3d.<span class="code-type">PlanWorkers</span>(8);   <span class="code-comment">// uses the description, not the real process affinity</span></code></pre>
+          </div>
+          <p>The test suite of the library uses the same method for a dual-CCD X3D CPU, an Intel hybrid CPU, a server with two processor groups, and a Linux sysfs tree in memory.</p>
+        </section>
+
+        <section class="docs-section" id="behavior">
+          <p class="eyebrow">Reference</p>
+          <h2>Behavior and limits</h2>
+          <div class="docs-table-wrap">
+            <table class="docs-table">
+              <thead><tr><th>Situation</th><th>Result</th></tr></thead>
+              <tbody>
+                <tr><td>OS source not available (sandbox, macOS, unknown OS)</td><td><code>IsFallback = true</code>, one core for each processor, one synthetic L3 domain, plans are not pinned</td></tr>
+                <tr><td>VM reports no L3 cache</td><td>One synthetic L3 domain for each package (<code>L3Domain.IsSynthetic</code>), cache size 0</td></tr>
+                <tr><td>Windows with more than 64 logical processors</td><td>Global indices above 63. A set in one group uses <code>SetThreadGroupAffinity</code>. A set in more than one group uses CPU-set masks (Windows 11 / Server 2022 and later), or gives <code>false</code></td></tr>
+                <tr><td>Container cpuset, <code>taskset</code>, Windows process affinity</td><td><code>ProcessAffinity.Allowed</code> is smaller than the machine. Plans use only allowed processors</td></tr>
+                <tr><td>Homogeneous CPU</td><td><code>IsHybrid = false</code>, <code>PerformanceProcessors</code> = all processors</td></tr>
+                <tr><td>More workers than processors</td><td>The extra workers share the domains in rotation</td></tr>
+                <tr><td>Cache size or line size not reported</td><td>0 for sizes. <code>CacheLineSize</code> is 64</td></tr>
+                <tr><td>Windows NUMA node total memory, more than one node</td><td><code>NumaNode.TotalMemoryBytes = 0</code> (not reported). Use <code>NumaMemory.TryGetAvailableBytes</code></td></tr>
+                <tr><td>Linux without root</td><td>SMBIOS data is usually not readable: <code>MemoryInfo.Current.IsModuleDataAvailable = false</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="docs-section" id="platforms">
+          <p class="eyebrow">Reference</p>
+          <h2>Platform interfaces</h2>
+          <p>The library calls the OS directly. It does not start processes, and it does not use WMI or <code>lscpu</code>.</p>
+          <div class="docs-table-wrap">
+            <table class="docs-table">
+              <thead><tr><th>Function</th><th>Windows</th><th>Linux</th></tr></thead>
+              <tbody>
+                <tr><td>Topology</td><td><code>GetLogicalProcessorInformationEx</code></td><td><code>/sys/devices/system/cpu</code></td></tr>
+                <tr><td>NUMA</td><td><code>RelationNumaNodeEx</code>, <code>GetNumaAvailableMemoryNodeEx</code></td><td><code>/sys/devices/system/node</code></td></tr>
+                <tr><td>Process limits</td><td><code>GetProcessGroupAffinity</code>, <code>GetProcessAffinityMask</code></td><td><code>sched_getaffinity</code></td></tr>
+                <tr><td>Thread affinity</td><td><code>SetThreadGroupAffinity</code>, <code>SetThreadSelectedCpuSetMasks</code></td><td><code>sched_setaffinity</code></td></tr>
+                <tr><td>NUMA memory</td><td><code>VirtualAllocExNuma</code></td><td><code>mmap</code> + <code>mbind</code></td></tr>
+                <tr><td>Memory modules</td><td><code>GetSystemFirmwareTable</code></td><td><code>/sys/firmware/dmi/tables/DMI</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>On other operating systems the library gives a fallback topology from <code>Environment.ProcessorCount</code>, and affinity calls return <code>false</code>.</p>
+        </section>
+
+        <section class="docs-section" id="migrate">
+          <p class="eyebrow">Migration</p>
+          <h2>Replace local topology code</h2>
+          <p>The library is the common form of the topology code in Tedd.QUICLY, Tedd.RTree, Tedd.Voxtree, Tedd.FastNoise and Tedd.Forcecraft. Replace these patterns and delete the local P/Invoke code.</p>
+          <div class="docs-table-wrap">
+            <table class="docs-table">
+              <thead><tr><th>Hand-written code</th><th>Replacement</th></tr></thead>
+              <tbody>
+                <tr><td><code>GetLogicalProcessorInformationEx(RelationCache)</code> parser, <code>L3Domain</code> struct with <code>ulong</code> masks</td><td><code>HardwareTopology.Current.L3Domains</code></td></tr>
+                <tr><td><code>(ushort Group, ulong Mask)</code> pairs</td><td><code>CpuSet</code> (<code>FromGroupMask</code>, <code>GetGroupMask</code>, <code>TryGetSingleGroup</code>)</td></tr>
+                <tr><td><code>TryGetLastL3Confinement</code>, <code>PopCount(mask) &gt;= shardCount</code></td><td><code>hw.PlanWorkers(shardCount).ConfinedToSingleL3Domain</code></td></tr>
+                <tr><td><code>SelectShardPlacement</code>, <code>BuildWorkerAffinities</code>, <code>WorkerSlots</code></td><td><code>hw.PlanWorkers(n, options)</code> and <code>plan.GetProcessors(i)</code></td></tr>
+                <tr><td><code>WorkerSlots</code>, <code>BuildPhysicalFirstWorkerOrder</code></td><td><code>WorkerPlacement.GetActivationOrder(hw)</code></td></tr>
+                <tr><td><code>TryBuildCallerLocalL3Maps</code></td><td><code>hw.GetL3DomainIndex(cpu)</code> and <code>plan.GetWorkersInL3Domain(domain)</code></td></tr>
+                <tr><td><code>GetRelaxedMaskAvoidingCore0</code></td><td><code>WorkerPlacement.GetRelaxedProcessors(hw)</code></td></tr>
+                <tr><td><code>SetThreadGroupAffinity</code> / <code>sched_setaffinity</code> wrappers</td><td><code>ThreadAffinity.TrySetCurrentThread</code>, <code>ThreadAffinity.Pin</code></td></tr>
+                <tr><td><code>GetProcessAffinityMask</code> / <code>sched_getaffinity</code></td><td><code>ProcessAffinity.Allowed</code></td></tr>
+                <tr><td><code>[StructLayout(Size = 64)]</code> padding structs</td><td><code>CachePadded&lt;T&gt;</code></td></tr>
+                <tr><td><code>NativeMemory.AlignedAlloc(n, 64)</code> with manual free</td><td><code>AlignedBuffer.AllocateCacheAligned&lt;T&gt;(n)</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="docs-section" id="ai">
+          <p class="eyebrow">AI agents</p>
+          <h2>Instructions for AI coding agents</h2>
+          <p>One file tells an agent what the library is for, when to use it, the rules, recipes for each task, and the API summary. Give it to the agent before it writes code that uses the library, or add a reference to it in the agent instructions of your repository.</p>
+          <div class="docs-card-grid">
+            <article class="docs-card"><h4>llms.txt</h4><p>The instructions as plain text on this site. The file is a copy of <code>AI-USAGE.md</code>.</p><a href="llms.txt">llms.txt ↗</a></article>
+            <article class="docs-card"><h4>AI-USAGE.md</h4><p>The source of the instructions in the repository. The package build includes the same file.</p><a href="https://github.com/tedd/Tedd.HwTopology/blob/main/AI-USAGE.md">AI-USAGE.md ↗</a></article>
+            <article class="docs-card"><h4>README</h4><p>Overview, platform table, build and test commands.</p><a href="https://github.com/tedd/Tedd.HwTopology#readme">README.md ↗</a></article>
+            <article class="docs-card"><h4>Sample</h4><p><code>samples/HwInfo</code> prints the facts, the plans and a self-check.</p><a href="https://github.com/tedd/Tedd.HwTopology/tree/main/samples/HwInfo">samples/HwInfo ↗</a></article>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <a class="brand" href="index.html"><img src="assets/hwtopology-icon.svg" alt=""><span>TEDD/HWTOPOLOGY</span></a>
+    <p>Hardware topology discovery and placement for .NET.</p>
+    <div><a href="index.html">Home</a><a href="docs.html">Docs</a><a href="llms.txt">llms.txt</a><a href="https://github.com/tedd/Tedd.HwTopology">Source</a><a href="https://github.com/tedd/Tedd.HwTopology/blob/main/LICENSE">Apache-2.0</a></div>
+  </footer>
+</body>
+</html>
