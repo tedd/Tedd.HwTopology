@@ -1,0 +1,162 @@
+name: NuGet
+
+# A push to deploy tests the solution, and publishes the next automatic version when packaged files changed.
+# ci.yml tests main and pull requests on all platforms.
+on:
+  push:
+    branches: [deploy]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nuget-publish
+  cancel-in-progress: false
+
+jobs:
+  build-test:
+    runs-on: windows-latest
+    outputs:
+      package_changed: ${{ steps.package_changes.outputs.changed }}
+
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Detect package changes
+        id: package_changes
+        shell: pwsh
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          if ($env:BEFORE_SHA -eq ('0' * 40)) {
+            "changed=true" >> $env:GITHUB_OUTPUT
+            exit 0
+          }
+          $paths = git diff --name-only $env:BEFORE_SHA $env:GITHUB_SHA -- src/Tedd.HwTopology README.md AI-USAGE.md LICENSE .github/workflows/nuget-publish.yml
+          if ($LASTEXITCODE -ne 0) {
+            throw "Could not determine package changes."
+          }
+          $changed = if ($paths) { 'true' } else { 'false' }
+          "changed=$changed" >> $env:GITHUB_OUTPUT
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore Tedd.HwTopology.sln
+
+      - name: Build
+        run: dotnet build Tedd.HwTopology.sln --no-restore --configuration Release
+
+      - name: Test
+        run: dotnet test tests/Tedd.HwTopology.Tests --no-build --configuration Release
+
+      - name: Verify NuGet package
+        run: dotnet pack src/Tedd.HwTopology/Tedd.HwTopology.csproj --no-build --configuration Release --output artifacts/packages
+
+  publish:
+    needs: build-test
+    if: needs.build-test.outputs.package_changed == 'true'
+    runs-on: windows-latest
+    permissions:
+      contents: write
+      id-token: write
+
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Set automatic package version
+        id: version
+        shell: pwsh
+        run: |
+          $projectPath = 'src/Tedd.HwTopology/Tedd.HwTopology.csproj'
+          $project = [xml](Get-Content -LiteralPath $projectPath)
+          $versionNode = $project.SelectSingleNode('/Project/PropertyGroup/Version')
+          if ($null -eq $versionNode) {
+            throw "No Version element found in $projectPath."
+          }
+          $baseVersion = [version]$versionNode.InnerText
+          $tagPattern = 'v{0}.{1}.*' -f $baseVersion.Major, $baseVersion.Minor
+          $versionPattern = '^v\d+\.\d+\.\d+$'
+          $headTag = git tag --points-at HEAD --list $tagPattern --sort=-version:refname |
+            Where-Object { $_ -match $versionPattern } | Select-Object -First 1
+          if ($LASTEXITCODE -ne 0) { throw "Could not read release tags for HEAD." }
+          if ($headTag) {
+            # A rerun after successful publication retains the release version.
+            $packageVersion = $headTag.Substring(1)
+          } else {
+            $latestTag = git tag --list $tagPattern --sort=-version:refname |
+              Where-Object { $_ -match $versionPattern } | Select-Object -First 1
+            if ($LASTEXITCODE -ne 0) { throw "Could not read release tags." }
+            $patch = $baseVersion.Build + [int]$env:GITHUB_RUN_NUMBER
+            # Workflow counters may restart after a rename. Existing tags set the floor.
+            if ($latestTag) { $patch = [Math]::Max($patch, ([version]$latestTag.Substring(1)).Build + 1) }
+            $packageVersion = '{0}.{1}.{2}' -f $baseVersion.Major, $baseVersion.Minor, $patch
+          }
+          $versionNode.InnerText = $packageVersion
+          $project.Save((Resolve-Path -LiteralPath $projectPath))
+          "version=$packageVersion" >> $env:GITHUB_OUTPUT
+          Write-Host "Publishing Tedd.HwTopology $packageVersion"
+
+      - name: Restore
+        run: dotnet restore src/Tedd.HwTopology/Tedd.HwTopology.csproj
+
+      - name: Build
+        run: dotnet build src/Tedd.HwTopology/Tedd.HwTopology.csproj --no-restore --configuration Release
+
+      - name: Log in to NuGet.org with OIDC
+        id: nuget_login
+        uses: NuGet/login@v1
+        with:
+          user: tedd
+
+      # publish-nuget-neo has no v2 tag yet. Pin the current v2 implementation.
+      - name: Publish on version change
+        id: publish_nuget
+        continue-on-error: true
+        uses: tedd/publish-nuget-neo@1a65ed85a859c9f4905b61c58afe6b1dcbb74ae4
+        with:
+          NUGET_KEY: ${{ steps.nuget_login.outputs.NUGET_API_KEY }}
+          PROJECT_FILE_PATH: src/Tedd.HwTopology/Tedd.HwTopology.csproj
+          PACKAGE_NAME: Tedd.HwTopology
+          NUGET_SOURCE: https://api.nuget.org
+          INCLUDE_SYMBOLS: true
+          TAG_COMMIT: true
+          TAG_FORMAT: v*
+          REBUILD_PROJECT: false
+          LOG_LEVEL: INFO
+
+      # Retry with dotnet to retain the server response if the action suppresses it.
+      - name: Retry failed publish
+        if: steps.publish_nuget.outcome == 'failure'
+        shell: pwsh
+        env:
+          NUGET_KEY: ${{ steps.nuget_login.outputs.NUGET_API_KEY }}
+          PACKAGE_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          $package = Get-Item -LiteralPath "src/Tedd.HwTopology/Tedd.HwTopology.$env:PACKAGE_VERSION.nupkg"
+          dotnet nuget push $package.FullName --source https://api.nuget.org/v3/index.json --api-key $env:NUGET_KEY --skip-duplicate
+          if ($LASTEXITCODE -ne 0) {
+            throw "NuGet publish failed with exit code $LASTEXITCODE."
+          }
+
+          $tag = "v$env:PACKAGE_VERSION"
+          git tag $tag
+          if ($LASTEXITCODE -ne 0) {
+            throw "Creating tag $tag failed."
+          }
+          git push origin $tag
+          if ($LASTEXITCODE -ne 0) {
+            throw "Pushing tag $tag failed."
+          }

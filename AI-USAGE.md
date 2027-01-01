@@ -3,7 +3,7 @@
 Read this file before you write code that uses `Tedd.HwTopology`, or before you write hardware-detection code by hand
 in a .NET project. It tells you what the library is for, when to use it, and the rules that keep the result correct.
 
-- Package id: `Tedd.HwTopology` (reference the project from source until the package is on NuGet), namespace `Tedd.HwTopology`, .NET 10, Windows and Linux, NativeAOT compatible.
+- Package id: `Tedd.HwTopology` (`dotnet add package Tedd.HwTopology`), namespace `Tedd.HwTopology`, .NET 10, Windows and Linux, NativeAOT compatible.
 - Source: <https://github.com/tedd/Tedd.HwTopology>
 
 ## 1. What the library is for

@@ -17,6 +17,10 @@ Documentation: <https://tedd.github.io/Tedd.HwTopology/> · AI agent instruction
 
 ## Quick start
 
+```
+dotnet add package Tedd.HwTopology
+```
+
 ```csharp
 using Tedd.HwTopology;
 

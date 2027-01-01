@@ -72,12 +72,12 @@
       <div class="docs-content">
         <section class="docs-section" id="start">
           <p class="eyebrow">Get started</p>
-          <h2>Reference the library and read the machine</h2>
-          <p>The library has no dependencies. It targets .NET 10 and is compatible with NativeAOT. Version 0.1 is not on NuGet at this time: reference the project from source.</p>
+          <h2>Install the library and read the machine</h2>
+          <p>The library has no dependencies. It targets .NET 10 and is compatible with NativeAOT. The package is on <a href="https://www.nuget.org/packages/Tedd.HwTopology">NuGet</a>. The sample project prints the topology of your machine.</p>
           <div class="docs-code">
-            <div class="window-bar"><span></span><span></span><span></span><b>Terminal</b><button type="button" data-copy="git clone https://github.com/tedd/Tedd.HwTopology&#10;dotnet add reference Tedd.HwTopology/src/Tedd.HwTopology/Tedd.HwTopology.csproj&#10;dotnet run --project Tedd.HwTopology/samples/HwInfo -c Release">Copy</button></div>
-            <pre><code>git clone https://github.com/tedd/Tedd.HwTopology
-dotnet add reference Tedd.HwTopology/src/Tedd.HwTopology/Tedd.HwTopology.csproj
+            <div class="window-bar"><span></span><span></span><span></span><b>Terminal</b><button type="button" data-copy="dotnet add package Tedd.HwTopology&#10;git clone https://github.com/tedd/Tedd.HwTopology&#10;dotnet run --project Tedd.HwTopology/samples/HwInfo -c Release">Copy</button></div>
+            <pre><code>dotnet add package Tedd.HwTopology
+git clone https://github.com/tedd/Tedd.HwTopology
 dotnet run --project Tedd.HwTopology/samples/HwInfo -c Release</code></pre>
           </div>
           <p>The <code>HwInfo</code> sample prints all facts for the machine, some placement plans, and a self-check of pinning and buffers. Run it first on each new machine.</p>
